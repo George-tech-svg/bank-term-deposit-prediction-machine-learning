@@ -12,7 +12,7 @@ This project predicts whether a bank customer will subscribe to a term deposit. 
 
 **Solution:** A machine learning model that analyzes customer data and predicts subscription probability.
 
-**Key Achievement:** Built a machine learning system that achieves **96.5% recall**, helping banks identify almost all potential subscribers while minimizing missed opportunities.
+**Evaluation:** The leakage-safe, pre-call model achieves **49.6% precision and 48.4% recall** on an untouched test split. Call duration is excluded because it is not known before contacting a customer.
 
 ---
 
@@ -166,10 +166,9 @@ bank-term-deposit-prediction-machine-learning/
 
 ![Model Comparison](outputs/figure/model_comparison.png)
 
-### Key Insights
+### Key Insight
 
-- Random Forest (Tuned) achieved highest recall (96.5%)
-- XGBoost showed overfitting
+The chart compares the four leakage-safe classifiers on the validation split. HistGradientBoosting achieved the highest average precision.
 
 ---
 
@@ -188,33 +187,42 @@ bank-term-deposit-prediction-machine-learning/
 
 # Models Tested
 
-| Model | Test Recall | Test Precision | Overfitting Gap | Verdict |
-|-------|-------------|----------------|-----------------|---------|
-| Logistic Regression | 12.0% | 11.7% | 0% | Poor |
-| Random Forest (Default) | 96.5% | 23.9% | Large | Overfitting |
-| Random Forest (Tuned) | 96.5% | 24.4% | 3.2% | BEST |
-| XGBoost | 52.7% | 59.7% | 42% | Overfitting |
+The classifiers were compared on the same stratified validation split using average precision (the primary metric for an imbalanced target). The decision threshold for each was selected to maximize validation F1.
+
+| Model | Validation Average Precision | Validation F1 |
+|-------|-------------------------------|---------------|
+| Logistic Regression (balanced) | 0.4148 | 0.4592 |
+| Random Forest (balanced) | 0.4497 | 0.4818 |
+| Extra Trees (balanced) | 0.4455 | 0.4773 |
+| HistGradientBoosting (balanced) | **0.4665** | **0.4948** |
 
 ---
 
 # Final Model Performance
 
-## Selected Model: Random Forest (Tuned)
+## Selected Model: HistGradientBoosting (balanced)
+
+The winning model was selected by validation average precision, with validation F1 as a tie-breaker. Its decision threshold (0.6942) was selected on validation data. The test split was held out from model and threshold selection.
 
 | Metric | Value | Simple Meaning |
 |--------|-------|----------------|
-| Recall | 96.5% | Finds 97 out of 100 interested customers |
-| Precision | 24.4% | When calling 100 people, 24 actually subscribe |
-| Accuracy | 64.7% | Overall correct predictions |
+| Average precision | 45.9% | Precision/recall ranking quality across thresholds |
+| Recall | 48.4% | Finds about 48 of every 100 subscribers |
+| Precision | 49.6% | About 50 of every 100 recommended calls subscribe |
+| F1 | 49.0% | Combined precision/recall score |
+| Accuracy | 88.2% | Overall correct predictions |
+| Balanced accuracy | 70.9% | Average accuracy across both target classes |
+
+The test set's positive-class rate is 11.7%, which is the average-precision baseline for a non-informative ranker. Accuracy alone is misleading here: predicting every customer as a non-subscriber would achieve about 88.3% accuracy.
 
 ---
 
 ## Confusion Matrix Results
 
-- True Negatives: 4,829 (Correctly said NO, did not call)
-- False Positives: 3,156 (Wasted calls - said YES but customer said NO)
-- False Negatives: 37 (Missed opportunities - said NO but customer would say YES)
-- True Positives: 1,021 (Successful calls - said YES and customer said YES)
+- True Negatives: 7,465
+- False Positives: 520
+- False Negatives: 546
+- True Positives: 512
 
 ---
 
@@ -222,7 +230,7 @@ bank-term-deposit-prediction-machine-learning/
 
 ## Prerequisites
 
-- Python 3.8 or higher
+- Python 3.11 or higher
 - pip package manager
 
 ---
@@ -243,7 +251,26 @@ pip install -r requirements.txt
 
 ---
 
-## Step 3: Run the Notebooks in Order
+## Step 3: Train, compare, evaluate, and save the selected model
+
+From the project root, run:
+
+```bash
+python -m src.train_model
+```
+
+This evaluates four classifiers using a stratified train/validation/test split, selects by validation average precision, chooses the threshold using validation F1, and writes the model and metrics to both `outputs/models/` and `deployment/`. The held-out test split is not used for model selection.
+
+The first four notebooks remain available for data exploration. Notebooks 05-07 contain the earlier feature/model workflow and can overwrite or evaluate stale artifacts; use the training command above to generate the deployable model artifacts.
+
+Run the focused tests after installing both dependency sets:
+
+```bash
+python -m pip install -r deployment/requirements.txt
+python -m unittest discover -s tests
+```
+
+## Optional: Run the exploratory notebooks in order
 
 Open Jupyter Notebook or VS Code and run sequentially:
 
@@ -288,8 +315,6 @@ python app.py
 ## Expected Output
 
 ```text
-Model and preprocessor loaded successfully
-
 Running on http://127.0.0.1:5000
 
 Running on http://192.168.x.x:5000
@@ -334,7 +359,6 @@ customer = {
     "contact": "cellular",
     "day": 15,
     "month": "mar",
-    "duration": 300,
     "campaign": 2,
     "pdays": -1,
     "previous": 0,
@@ -349,14 +373,9 @@ print(response.json())
 
 ## Expected Response
 
-```json
-{
-    "prediction": "SUBSCRIBE",
-    "probability": 0.9181,
-    "probability_percent": "91.8%",
-    "recommendation": "CALL"
-}
-```
+The JSON response includes `prediction`, `probability`, `probability_percent`, and `recommendation`. The exact values depend on the trained model artifacts.
+
+`duration` is intentionally not required or used. The returned score comes from a class-weighted model and should not be treated as a calibrated customer-level probability. The call recommendation uses the validation-selected threshold saved with the model.
 
 ---
 
@@ -382,7 +401,6 @@ batch_data = {
             "contact": "cellular",
             "day": 15,
             "month": "mar",
-            "duration": 300,
             "campaign": 2,
             "pdays": -1,
             "previous": 0,
@@ -401,7 +419,6 @@ batch_data = {
             "contact": "cellular",
             "day": 20,
             "month": "may",
-            "duration": 150,
             "campaign": 3,
             "pdays": -1,
             "previous": 0,
@@ -419,7 +436,7 @@ print(response.json())
 ## Test 4: Using PowerShell (Windows)
 
 ```powershell
-$body = '{"age":35,"job":"management","marital":"married","education":"tertiary","default":"no","balance":2000,"housing":"no","loan":"no","contact":"cellular","day":15,"month":"mar","duration":300,"campaign":2,"pdays":-1,"previous":0,"poutcome":"unknown"}'
+$body = '{"age":35,"job":"management","marital":"married","education":"tertiary","default":"no","balance":2000,"housing":"no","loan":"no","contact":"cellular","day":15,"month":"mar","campaign":2,"pdays":-1,"previous":0,"poutcome":"unknown"}'
 
 Invoke-RestMethod -Uri "http://localhost:5000/predict" -Method POST -Body $body -ContentType "application/json"
 ```
