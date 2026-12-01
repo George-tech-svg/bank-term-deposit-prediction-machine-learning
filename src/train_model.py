@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import joblib
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import sklearn
@@ -34,6 +33,7 @@ from src.modeling import (
     create_pipeline,
     prepare_features,
 )
+from src.visualizations import plot_model_comparison
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT / "data" / "bank-full.csv"
@@ -256,30 +256,7 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    model_names = list(validation_results)
-    positions = np.arange(len(model_names))
-    width = 0.36
-    figure, axis = plt.subplots(figsize=(11, 6))
-    axis.bar(
-        positions - width / 2,
-        [validation_results[name]["average_precision"] for name in model_names],
-        width,
-        label="Average precision",
-    )
-    axis.bar(
-        positions + width / 2,
-        [validation_results[name]["f1"] for name in model_names],
-        width,
-        label="F1 (validation-selected threshold)",
-    )
-    axis.set_xticks(positions, model_names, rotation=15, ha="right")
-    axis.set_ylim(0, 1)
-    axis.set_ylabel("Score")
-    axis.set_title("Leakage-safe model comparison on validation data")
-    axis.legend()
-    figure.tight_layout()
-    figure.savefig(FIGURES_DIR / "model_comparison.png", dpi=150)
-    plt.close(figure)
+    plot_model_comparison(validation_results, best_name, FIGURES_DIR)
 
     print(f"\nSelected model: {best_name}")
     print(f"Decision threshold: {decision_threshold:.4f}")

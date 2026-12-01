@@ -91,12 +91,15 @@ bank-term-deposit-prediction-machine-learning/
 │
 ├── outputs/
 │   ├── cleaned_data/                    # Processed datasets
-│   ├── figures/                         # All visualizations
+│   ├── figure/                          # Generated visualizations
 │   ├── models/                          # Backup models
 │   └── reports/                         # Analysis reports
 │
 ├── src/
-│   └── config.py                        # Configuration settings
+│   ├── config.py                        # Configuration settings
+│   ├── modeling.py                      # Shared feature and model helpers
+│   ├── train_model.py                   # Train, compare, and evaluate models
+│   └── visualizations.py                # Regenerate presentation-ready charts
 │
 ├── requirements.txt                     # Main dependencies
 └── README.md                            # Project documentation
@@ -105,6 +108,14 @@ bank-term-deposit-prediction-machine-learning/
 ---
 
 # Visualizations
+
+Regenerate all presentation-ready figures from the raw dataset with:
+
+```bash
+python -m src.visualizations
+```
+
+The correlation heatmap uses only pre-call numeric features. Call duration appears in descriptive plots only; it is unavailable before contacting a customer and is excluded from the prediction model. Distribution and box plots disclose their percentile clipping/outlier handling.
 
 ## Target Variable Distribution
 
@@ -145,9 +156,9 @@ bank-term-deposit-prediction-machine-learning/
 
 ### Key Insights
 
-- Duration clearly separates subscribers from non-subscribers
-- Subscribers have higher median balance
-- Too many campaign calls reduces subscription likelihood
+- Boxplot outliers are hidden and whiskers show the 5th–95th percentiles for readability
+- Duration is shown descriptively only; it is not used for pre-call predictions
+- Campaign contact counts are skewed, so distribution figures disclose their percentile cap
 
 ---
 
@@ -155,10 +166,9 @@ bank-term-deposit-prediction-machine-learning/
 
 ![Correlation Heatmap](outputs/figure/correlation_heatmap.png)
 
-### Key Insights
+### Key Insight
 
-- Duration has strongest correlation with subscription (0.405)
-- Campaign has negative correlation (-0.080)
+The heatmap excludes duration to reflect the features available before a call. Correlations describe associations, not causal effects.
 
 ---
 
@@ -261,7 +271,7 @@ python -m src.train_model
 
 This evaluates four classifiers using a stratified train/validation/test split, selects by validation average precision, chooses the threshold using validation F1, and writes the model and metrics to both `outputs/models/` and `deployment/`. The held-out test split is not used for model selection.
 
-The first four notebooks remain available for data exploration. Notebooks 05-07 contain the earlier feature/model workflow and can overwrite or evaluate stale artifacts; use the training command above to generate the deployable model artifacts.
+The first four notebooks remain available for data exploration; Notebook 04 retains its older chart code. Notebooks 05-07 contain the earlier feature/model workflow and can overwrite or evaluate stale artifacts. Use `python -m src.visualizations` for the current charts and the training command above for deployable model artifacts.
 
 Run the focused tests after installing both dependency sets:
 
